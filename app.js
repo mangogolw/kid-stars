@@ -10,9 +10,9 @@ const LS_KEY = 'kidStars.v1';
 const EMOJI_ITEMS = ['🗣️', '📚', '🧠', '✍️', '📖', '🔢', '🎹', '🎨', '🏃', '🤸', '🏊', '⚽', '🏀', '🥗', '🦷', '🛏️', '🧹', '💧', '🥛', '🌱', '🐕', '💻', '🎵', '🧩', '🖌️', '📏', '🔬', '🌍'];
 const EMOJI_REWARDS = ['🎮', '📺', '🍦', '🍭', '🍪', '🎁', '🎠', '🎡', '🧸', '🚗', '⚽', '🎪', '🍿', '🎵', '🏖️', '🌳', '🍕', '🎈'];
 const DEFAULT_ITEMS = [
-  { id: 'eng', name: '英语课', icon: '🗣️' },
-  { id: 'enghw', name: '英语作业', icon: '📚' },
-  { id: 'think', name: '思维课', icon: '🧠' }
+  { id: 'eng', name: '英语课', icon: '🗣️', stars: 1 },
+  { id: 'enghw', name: '英语作业', icon: '📚', stars: 1 },
+  { id: 'think', name: '思维课', icon: '🧠', stars: 1 }
 ];
 const DEFAULT_REWARDS = [
   { id: 'game', name: '打游戏', icon: '🎮', cost: 10 }
@@ -45,7 +45,7 @@ function loadState() {
     if (raw) {
       const s = JSON.parse(raw);
       if (s && s.v === 1 && Array.isArray(s.items) && s.days) {
-        return { items: s.items, rewards: s.rewards || [], days: s.days, redemptions: s.redemptions || [], meta: s.meta || {} };
+        return { items: s.items.map(function (x) { return Object.assign({ stars: 1 }, x); }), rewards: s.rewards || [], days: s.days, redemptions: s.redemptions || [], meta: s.meta || {} };
       }
     }
   } catch (e) { /* 损坏时静默重置 */ }
@@ -61,6 +61,13 @@ function persist() {
 
 /* ---------- 计算 ---------- */
 function earned() {
+  let n = 0;
+  for (const k of Object.keys(days)) {
+    for (const id of Object.keys(days[k])) n += (Number(days[k][id]) || 1);
+  }
+  return n;
+}
+function checkinCount() {
   let n = 0;
   for (const k of Object.keys(days)) n += Object.keys(days[k]).length;
   return n;
@@ -140,7 +147,7 @@ function renderDaySection() {
     const done = isDone(selDate, it.id);
     return '<button type="button" class="ckbtn' + (done ? ' done' : '') + '" data-id="' + it.id + '">' +
       '<span class="ico">' + it.icon + '</span><span class="nm">' + esc(it.name) + '</span>' +
-      '<span class="st">' + (done ? '⭐ +1 已完成' : '点我打卡') + '</span></button>';
+      '<span class="st">' + (done ? '⭐ +' + (it.stars || 1) + ' 已完成' : '点我打卡 +' + (it.stars || 1)) + '</span></button>';
   }).join('') || '<p class="hint">还没有打卡项，去 ⚙️ 里添加吧</p>';
 }
 function renderRewards() {
@@ -153,7 +160,7 @@ function renderRewards() {
   }).join('') || '<p class="hint">还没有奖励，去 ⚙️ 里添加吧</p>';
 }
 function renderFoot() {
-  $('#footHint').textContent = '已累计打卡 ' + earned() + ' 次 · 兑换 ' + redemptions.length + ' 次 · ⚙️ 由爸妈编辑';
+  $('#footHint').textContent = '已累计打卡 ' + checkinCount() + ' 次 · 兑换 ' + redemptions.length + ' 次 · ⚙️ 由爸妈编辑';
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
@@ -168,10 +175,10 @@ function toast(msg) {
 function feedback() {
   const ctx = fxCtx;
   fxCtx = null;
-  if (ctx === 'checkin') {
+  if (ctx && ctx.kind === 'checkin') {
     starFly('⭐');
-    toast('⭐ +1，太棒啦！');
-  } else if (ctx === 'cancel') {
+    toast('⭐ +' + ctx.stars + '，太棒啦！');
+  } else if (ctx && ctx.kind === 'cancel') {
     toast('已取消，星星收回啦');
   } else if (ctx === 'redeem') {
     confetti();
@@ -215,10 +222,10 @@ function toggleItem(id) {
   if (!days[t]) days[t] = {};
   if (days[t][id]) {
     delete days[t][id];
-    fxCtx = 'cancel';
+    fxCtx = { kind: 'cancel' };
   } else {
-    days[t][id] = 1;
-    fxCtx = 'checkin';
+    days[t][id] = it.stars || 1;
+    fxCtx = { kind: 'checkin', stars: it.stars || 1 };
   }
   persist();
   renderAll();
@@ -308,13 +315,14 @@ function dayDiff(key) {
 
 /* ---------- 设置 ---------- */
 function clampCost(v) { v = parseInt(v, 10); if (isNaN(v)) return 10; return Math.min(99, Math.max(1, v)); }
+function clampStars(v) { v = parseInt(v, 10); if (isNaN(v)) return 1; return Math.min(10, Math.max(1, v)); }
 function renderSettingsBody() {
   const box = $('#settingsBody');
   const doneBtn = $('#settingsDoneBtn');
   if (doneBtn) doneBtn.style.display = settingsView === 'list' ? '' : 'none';
   if (settingsView === 'list') {
     let h = '<p class="group-cap">打卡项（每项每天 1 颗星）</p>';
-    h += items.map(it => '<button type="button" class="item-li" data-act="editItem" data-id="' + it.id + '"><span class="il-ico">' + it.icon + '</span><span class="il-name">' + esc(it.name) + '</span></button>').join('');
+    h += items.map(it => '<button type="button" class="item-li" data-act="editItem" data-id="' + it.id + '"><span class="il-ico">' + it.icon + '</span><span class="il-name">' + esc(it.name) + '</span><span class="il-sum">⭐ ' + (it.stars || 1) + '</span></button>').join('');
     h += '<button type="button" class="item-li add" data-act="add"><span class="il-ico">＋</span><span class="il-name">添加打卡项</span></button>';
     h += '<p class="group-cap">兑换奖励</p>';
     h += rewards.map(r => '<button type="button" class="item-li" data-act="editReward" data-id="' + r.id + '"><span class="il-ico">' + r.icon + '</span><span class="il-name">' + esc(r.name) + '</span><span class="il-sum">' + r.cost + ' ⭐</span></button>').join('');
@@ -338,6 +346,10 @@ function renderSettingsBody() {
   for (const e of icons) h += '<button type="button" class="ic' + (e === d.icon ? ' sel' : '') + '" data-act="icon" data-icon="' + e + '">' + e + '</button>';
   h += '</div>';
   h += '<div class="field"><label for="itemNameInput">名称</label><input id="itemNameInput" type="text" maxlength="8" value="' + esc(d.name) + '" placeholder="如：英语课"></div>';
+  if (!isReward) {
+    h += '<div class="stepper-row"><span class="sr-label">打卡一次得星星</span><div class="stepper">' +
+      '<button type="button" data-act="star-dec">−</button><input id="starVal" class="step-val" type="number" inputmode="numeric" min="1" max="10" value="' + (d.stars || 1) + '"><button type="button" data-act="star-inc">＋</button></div></div>';
+  }
   if (isReward) {
     h += '<div class="stepper-row"><span class="sr-label">兑换需要星星</span><div class="stepper">' +
       '<button type="button" data-act="cost-dec">−</button><input id="costVal" class="step-val" type="number" inputmode="numeric" min="1" max="99" value="' + (d.cost || 10) + '"><button type="button" data-act="cost-inc">＋</button></div></div>';
@@ -354,6 +366,11 @@ function renderSettingsBody() {
     const n = parseInt(this.value, 10);
     if (!isNaN(n)) draft.cost = clampCost(n); else renderSettingsBody();
   });
+  const sv = $('#starVal');
+  if (sv) sv.addEventListener('change', function () {
+    const n = parseInt(this.value, 10);
+    if (!isNaN(n)) draft.stars = clampStars(n); else renderSettingsBody();
+  });
 }
 function openEditor(kind, id) {
   const isReward = kind === 'editReward';
@@ -364,7 +381,7 @@ function openEditor(kind, id) {
   } else {
     draft = isReward
       ? { id: 'r' + Date.now().toString(36), name: '', icon: '🎁', cost: 10, isNew: true }
-      : { id: 'i' + Date.now().toString(36), name: '', icon: '⭐', isNew: true };
+      : { id: 'i' + Date.now().toString(36), name: '', icon: '⭐', stars: 1, isNew: true };
   }
   settingsView = isReward ? 'editReward' : 'editItem';
   renderSettingsBody();
@@ -373,13 +390,13 @@ function saveDraft() {
   if (!draft.name.trim()) draft.name = draft.isNew ? (settingsView === 'editReward' ? '新奖励' : '新打卡项') : draft.name;
   const base = settingsView === 'editReward'
     ? { id: draft.id, name: draft.name.trim(), icon: draft.icon, cost: clampCost(draft.cost || 10) }
-    : { id: draft.id, name: draft.name.trim(), icon: draft.icon };
+    : { id: draft.id, name: draft.name.trim(), icon: draft.icon, stars: clampStars(draft.stars || 1) };
   if (draft.isNew) {
     if (settingsView === 'editReward') rewards.push(base); else items.push(base);
   } else {
     const list = settingsView === 'editReward' ? rewards : items;
     const it = list.find(x => x.id === draft.id);
-    if (it) { it.name = base.name; it.icon = base.icon; if (settingsView === 'editReward') it.cost = base.cost; }
+    if (it) { it.name = base.name; it.icon = base.icon; if (settingsView === 'editReward') it.cost = base.cost; else it.stars = base.stars; }
   }
   settingsView = 'list';
   fxCtx = 'config';
