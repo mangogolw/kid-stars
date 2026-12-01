@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#FFF6E1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>小星星打卡</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1>⭐ 小星星打卡</h1>
+      <p>打卡攒星星 · 攒满换奖励</p>
+    </div>
+    <button id="settingsBtn" class="gearbtn" type="button" aria-label="爸妈设置">⚙️</button>
+  </header>
+
+  <section class="hero card" aria-label="星星余额">
+    <div class="balance"><b id="starNum">0</b><span class="star">⭐</span></div>
+    <div class="pbar" role="img" aria-label="兑换进度"><div id="pfill" class="pfill" style="width:0%"></div></div>
+    <p id="phint" class="phint">攒星星换奖励～</p>
+  </section>
+
+  <section class="block" aria-label="今日打卡">
+    <h2 id="todayLabel">今天</h2>
+    <div id="itemGrid" class="item-grid"></div>
+  </section>
+
+  <section class="block" aria-label="兑换奖励">
+    <h2>🎁 兑换奖励</h2>
+    <div id="rewardGrid" class="reward-grid"></div>
+  </section>
+
+  <p class="foot-hint" id="footHint"></p>
+</div>
+
+<div id="backdrop" class="backdrop" hidden></div>
+
+<section id="settingsSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
+  <div class="grip"></div>
+  <h2 id="setTitle">爸妈设置</h2>
+  <div id="settingsBody"></div>
+  <button id="settingsDoneBtn" type="button" class="done-btn sheet-close">完成</button>
+</section>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="fx" class="fx" aria-hidden="true"></div>
+<script src="app.js?v=1"></script>
+</body>
+</html>

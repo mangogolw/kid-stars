@@ -1,0 +1,415 @@
+/* PWA：localhost/https 下注册离线缓存（file:// 打开时静默跳过） */
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register('sw.js')
+    .then(function () { console.log('SW OK'); })
+    .catch(function () {});
+}
+
+/* 小星星打卡 — 儿童星星奖励 */
+const LS_KEY = 'kidStars.v1';
+const EMOJI_ITEMS = ['🗣️', '📚', '🧠', '✍️', '📖', '🔢', '🎹', '🎨', '🏃', '🤸', '🏊', '⚽', '🏀', '🥗', '🦷', '🛏️', '🧹', '💧', '🥛', '🌱', '🐕', '💻', '🎵', '🧩', '🖌️', '📏', '🔬', '🌍'];
+const EMOJI_REWARDS = ['🎮', '📺', '🍦', '🍭', '🍪', '🎁', '🎠', '🎡', '🧸', '🚗', '⚽', '🎪', '🍿', '🎵', '🏖️', '🌳', '🍕', '🎈'];
+const DEFAULT_ITEMS = [
+  { id: 'eng', name: '英语课', icon: '🗣️' },
+  { id: 'enghw', name: '英语作业', icon: '📚' },
+  { id: 'think', name: '思维课', icon: '🧠' }
+];
+const DEFAULT_REWARDS = [
+  { id: 'game', name: '打游戏', icon: '🎮', cost: 10 }
+];
+
+/* ---------- 状态 ---------- */
+let items = [];
+let rewards = [];
+let days = {}; /* { 'YYYY-MM-DD': { itemId: 1 } } */
+let redemptions = []; /* [{ d, r, name, cost }] */
+let meta = {};
+let sheetOpen = false;
+let settingsView = 'list'; /* list | editItem | editReward */
+let draft = null;
+let fxCtx = null;
+let lastToast = '';
+
+const pad = n => String(n).padStart(2, '0');
+function todayStr() { const t = new Date(); return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); }
+const $ = s => document.querySelector(s);
+
+/* ---------- 存取 ---------- */
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s && s.v === 1 && Array.isArray(s.items) && s.days) {
+        return { items: s.items, rewards: s.rewards || [], days: s.days, redemptions: s.redemptions || [], meta: s.meta || {} };
+      }
+    }
+  } catch (e) { /* 损坏时静默重置 */ }
+  return {
+    items: DEFAULT_ITEMS.map(x => Object.assign({}, x)),
+    rewards: DEFAULT_REWARDS.map(x => Object.assign({}, x)),
+    days: {}, redemptions: [], meta: {}
+  };
+}
+function persist() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ v: 1, items: items, rewards: rewards, days: days, redemptions: redemptions, meta: meta })); } catch (e) { /* 忽略配额错误 */ }
+}
+
+/* ---------- 计算 ---------- */
+function earned() {
+  let n = 0;
+  for (const k of Object.keys(days)) n += Object.keys(days[k]).length;
+  return n;
+}
+function spent() { return redemptions.reduce((a, r) => a + (r.cost || 0), 0); }
+function balance() { return earned() - spent(); }
+function isDone(id) { const d = days[todayStr()]; return !!(d && d[id]); }
+function cheapestReward() { return rewards.slice().sort((a, b) => a.cost - b.cost)[0] || null; }
+function findItem(id) { return items.find(x => x.id === id); }
+function findReward(id) { return rewards.find(x => x.id === id); }
+
+/* ---------- 渲染 ---------- */
+function renderAll() {
+  renderHero();
+  renderToday();
+  renderRewards();
+  renderFoot();
+  if (sheetOpen) renderSettingsBody();
+  feedback();
+}
+function renderHero() {
+  const b = balance();
+  $('#starNum').textContent = b;
+  const c = cheapestReward();
+  if (!c) { $('#pfill').style.width = '0%'; $('#phint').textContent = '先在爸妈设置里添加一个奖励吧'; return; }
+  const pct = Math.max(0, Math.min(100, Math.round(b / c.cost * 100)));
+  $('#pfill').style.width = pct + '%';
+  $('#phint').textContent = b >= c.cost
+    ? '🎉 攒够啦！可以兑换「' + c.icon + ' ' + c.name + '」咯'
+    : '再攒 ' + (c.cost - b) + ' 颗就能兑换 ' + c.icon + ' ' + c.name + '～';
+}
+function renderToday() {
+  const t = new Date();
+  $('#todayLabel').textContent = '📅 今天 · ' + (t.getMonth() + 1) + '月' + t.getDate() + '日 ' + '周' + '日一二三四五六'[t.getDay()];
+  const grid = $('#itemGrid');
+  grid.innerHTML = items.map(it => {
+    const done = isDone(it.id);
+    return '<button type="button" class="ckbtn' + (done ? ' done' : '') + '" data-id="' + it.id + '">' +
+      '<span class="ico">' + it.icon + '</span><span class="nm">' + esc(it.name) + '</span>' +
+      '<span class="st">' + (done ? '⭐ +1 今天完成' : '点我打卡') + '</span></button>';
+  }).join('') || '<p class="hint">还没有打卡项，去 ⚙️ 里添加吧</p>';
+}
+function renderRewards() {
+  const b = balance();
+  $('#rewardGrid').innerHTML = rewards.map(r => {
+    const ok = b >= r.cost;
+    return '<button type="button" class="rwbtn' + (ok ? ' ok' : ' locked') + '" data-id="' + r.id + '">' +
+      '<span class="ico">' + r.icon + '</span><span class="nm">' + esc(r.name) + '</span>' +
+      '<span class="cost">' + r.cost + ' ⭐' + (ok ? ' 可兑换！' : ' 还差 ' + (r.cost - b)) + '</span></button>';
+  }).join('') || '<p class="hint">还没有奖励，去 ⚙️ 里添加吧</p>';
+}
+function renderFoot() {
+  $('#footHint').textContent = '已累计打卡 ' + earned() + ' 次 · 兑换 ' + redemptions.length + ' 次 · ⚙️ 由爸妈编辑';
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+/* ---------- 反馈 ---------- */
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(lastToast);
+  lastToast = setTimeout(function () { el.classList.remove('show'); }, 2200);
+}
+function feedback() {
+  const ctx = fxCtx;
+  fxCtx = null;
+  if (ctx === 'checkin') {
+    starFly('⭐');
+    toast('⭐ +1，太棒啦！');
+  } else if (ctx === 'cancel') {
+    toast('已取消，星星收回啦');
+  } else if (ctx === 'redeem') {
+    confetti();
+    toast('🎉 兑换成功，开心去吧！');
+  } else if (ctx === 'config') {
+    toast('设置已保存');
+  }
+}
+function starFly(emo) {
+  const box = $('#fx');
+  const b = document.createElement('b');
+  b.textContent = emo;
+  b.style.left = (30 + Math.random() * 40) + '%';
+  b.style.top = '55%';
+  b.style.fontSize = '30px';
+  b.addEventListener('animationend', function () { b.remove(); });
+  box.append(b);
+}
+function confetti() {
+  const box = $('#fx');
+  const emos = ['🎉', '✨', '⭐', '🌟', '🎊'];
+  for (let i = 0; i < 14; i++) {
+    const b = document.createElement('b');
+    b.className = 'confetti';
+    b.textContent = emos[i % emos.length];
+    b.style.left = (8 + Math.random() * 84) + '%';
+    b.style.top = '30%';
+    b.style.fontSize = (18 + Math.random() * 14) + 'px';
+    b.style.setProperty('--dx', (Math.random() * 180 - 90) + 'px');
+    b.style.setProperty('--rt', (Math.random() * 360 - 180) + 'deg');
+    b.addEventListener('animationend', function () { b.remove(); });
+    box.append(b);
+  }
+}
+
+/* ---------- 打卡与兑换 ---------- */
+function toggleItem(id) {
+  const it = findItem(id);
+  if (!it) return;
+  const t = todayStr();
+  if (!days[t]) days[t] = {};
+  if (days[t][id]) {
+    delete days[t][id];
+    fxCtx = 'cancel';
+  } else {
+    days[t][id] = 1;
+    fxCtx = 'checkin';
+  }
+  persist();
+  renderAll();
+}
+function redeem(id) {
+  const r = findReward(id);
+  if (!r) return;
+  const b = balance();
+  if (b < r.cost) { toast('还差 ' + (r.cost - b) + ' ⭐，继续加油！'); return; }
+  if (!confirm('用 ' + r.cost + ' ⭐ 兑换「' + r.name + '」？兑换后星星会扣掉哦')) return;
+  redemptions.push({ d: todayStr(), r: id, name: r.name, cost: r.cost });
+  fxCtx = 'redeem';
+  persist();
+  renderAll();
+}
+
+/* ---------- 数据维护：每日滚动备份 + 导出/导入 ---------- */
+const BACKUP_PREFIX = 'kidStars.backup.';
+const BACKUP_KEEP = 5;
+function stateSnapshot() {
+  return { v: 1, savedAt: todayStr() + ' ' + new Date().toTimeString().slice(0, 5), items: items, rewards: rewards, days: days, redemptions: redemptions, meta: meta };
+}
+function dailyBackup() {
+  try {
+    const k = BACKUP_PREFIX + todayStr();
+    if (localStorage.getItem(k)) return;
+    localStorage.setItem(k, JSON.stringify(stateSnapshot()));
+    const ks = Object.keys(localStorage).filter(x => x.indexOf(BACKUP_PREFIX) === 0).sort();
+    while (ks.length > BACKUP_KEEP) localStorage.removeItem(ks.shift());
+  } catch (e) { /* 忽略 */ }
+}
+function exportData() {
+  const data = JSON.stringify(Object.assign({ exportedAt: new Date().toISOString() }, stateSnapshot()));
+  const name = '小星星备份-' + todayStr() + '.json';
+  const markDone = function () { meta.lastExport = todayStr(); persist(); toast('📤 已导出，记得存网盘或发给自己'); };
+  try {
+    const file = new File([data], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: name }).then(markDone).catch(function () { /* 用户取消分享 */ });
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    markDone();
+  } catch (e) { toast('❌ 导出失败'); }
+}
+function importData(fileOrText) {
+  const apply = function (text) {
+    try {
+      const s = JSON.parse(text);
+      if (!s || s.v !== 1 || !Array.isArray(s.items) || !s.days || typeof s.days !== 'object') { toast('❌ 文件格式不对，确认是导出的备份'); return; }
+      const nMarked = Object.keys(s.days).filter(k => Object.keys(s.days[k]).length).length;
+      if (!confirm('备份里有 ' + nMarked + ' 天打卡记录，导入会覆盖当前数据（当前数据先自动留存一份）。确定导入？')) return;
+      try { localStorage.setItem('kidStars.preImport', JSON.stringify(stateSnapshot())); } catch (e) { /* 忽略 */ }
+      items = s.items;
+      rewards = Array.isArray(s.rewards) ? s.rewards : [];
+      days = s.days;
+      redemptions = Array.isArray(s.redemptions) ? s.redemptions : [];
+      meta = s.meta || {};
+      persist();
+      settingsView = 'list';
+      renderAll();
+      toast('✅ 导入完成，数据已恢复');
+    } catch (e) { toast('❌ 文件读不出来，确认是备份 JSON'); }
+  };
+  if (typeof fileOrText === 'string') { apply(fileOrText); return; }
+  const rd = new FileReader();
+  rd.onload = function () { apply(rd.result); };
+  rd.onerror = function () { toast('❌ 文件读不出来'); };
+  rd.readAsText(fileOrText);
+}
+function backupReminder() {
+  try {
+    const n = earned();
+    const last = meta.lastExport;
+    if (n >= 7 && (!last || dayDiff(last) > 30)) toast('⭐ 已经攒 ' + n + ' 颗星啦，记得去 ⚙️ 导出备份～');
+  } catch (e) { /* 忽略 */ }
+}
+function dayDiff(key) {
+  const now = new Date();
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const d = new Date(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10));
+  return Math.round((base - d) / 86400000);
+}
+
+/* ---------- 设置 ---------- */
+function clampCost(v) { v = parseInt(v, 10); if (isNaN(v)) return 10; return Math.min(99, Math.max(1, v)); }
+function renderSettingsBody() {
+  const box = $('#settingsBody');
+  const doneBtn = $('#settingsDoneBtn');
+  if (doneBtn) doneBtn.style.display = settingsView === 'list' ? '' : 'none';
+  if (settingsView === 'list') {
+    let h = '<p class="group-cap">打卡项（每项每天 1 颗星）</p>';
+    h += items.map(it => '<button type="button" class="item-li" data-act="editItem" data-id="' + it.id + '"><span class="il-ico">' + it.icon + '</span><span class="il-name">' + esc(it.name) + '</span></button>').join('');
+    h += '<button type="button" class="item-li add" data-act="add"><span class="il-ico">＋</span><span class="il-name">添加打卡项</span></button>';
+    h += '<p class="group-cap">兑换奖励</p>';
+    h += rewards.map(r => '<button type="button" class="item-li" data-act="editReward" data-id="' + r.id + '"><span class="il-ico">' + r.icon + '</span><span class="il-name">' + esc(r.name) + '</span><span class="il-sum">' + r.cost + ' ⭐</span></button>').join('');
+    h += '<button type="button" class="item-li add is-reward" data-act="addReward"><span class="il-ico">＋</span><span class="il-name">添加奖励</span></button>';
+    h += '<p class="hint">删除项目后，历史打卡记录会保留但不计入星星。</p>';
+    h += '<div class="row2"><button type="button" class="mini-btn" data-act="export">📤 导出数据</button>' +
+      '<button type="button" class="mini-btn" data-act="import">📥 导入数据</button></div>' +
+      '<input type="file" id="importFile" accept=".json,application/json" hidden>' +
+      '<p class="hint">数据只存在本机：换手机/清缓存前记得导出。每天自动留 5 份本机快照。</p>';
+    box.innerHTML = h;
+    const f = $('#importFile');
+    if (f) f.addEventListener('change', function () { if (this.files && this.files[0]) importData(this.files[0]); this.value = ''; });
+    return;
+  }
+  /* 编辑视图（打卡项 / 奖励项） */
+  const isReward = settingsView === 'editReward';
+  const d = draft;
+  let h = '<button type="button" class="back-li" data-act="back">← 返回列表</button>';
+  const icons = isReward ? EMOJI_REWARDS : EMOJI_ITEMS;
+  h += '<div class="ic-grid">';
+  for (const e of icons) h += '<button type="button" class="ic' + (e === d.icon ? ' sel' : '') + '" data-act="icon" data-icon="' + e + '">' + e + '</button>';
+  h += '</div>';
+  h += '<div class="field"><label for="itemNameInput">名称</label><input id="itemNameInput" type="text" maxlength="8" value="' + esc(d.name) + '" placeholder="如：英语课"></div>';
+  if (isReward) {
+    h += '<div class="stepper-row"><span class="sr-label">兑换需要星星</span><div class="stepper">' +
+      '<button type="button" data-act="cost-dec">−</button><input id="costVal" class="step-val" type="number" inputmode="numeric" min="1" max="99" value="' + (d.cost || 10) + '"><button type="button" data-act="cost-inc">＋</button></div></div>';
+  }
+  h += '<div class="row2"><button type="button" class="done-btn" data-act="save">保存</button>';
+  if (!d.isNew) h += '<button type="button" class="danger-btn" data-act="del">删除</button>';
+  else h += '<span></span>';
+  h += '</div>';
+  box.innerHTML = h;
+  const nameInput = $('#itemNameInput');
+  if (nameInput) nameInput.addEventListener('input', function () { draft.name = this.value; });
+  const cv = $('#costVal');
+  if (cv) cv.addEventListener('change', function () {
+    const n = parseInt(this.value, 10);
+    if (!isNaN(n)) draft.cost = clampCost(n); else renderSettingsBody();
+  });
+}
+function openEditor(kind, id) {
+  const isReward = kind === 'editReward';
+  if (id) {
+    const src = isReward ? findReward(id) : findItem(id);
+    if (!src) return;
+    draft = Object.assign({ isNew: false }, src);
+  } else {
+    draft = isReward
+      ? { id: 'r' + Date.now().toString(36), name: '', icon: '🎁', cost: 10, isNew: true }
+      : { id: 'i' + Date.now().toString(36), name: '', icon: '⭐', isNew: true };
+  }
+  settingsView = isReward ? 'editReward' : 'editItem';
+  renderSettingsBody();
+}
+function saveDraft() {
+  if (!draft.name.trim()) draft.name = draft.isNew ? (settingsView === 'editReward' ? '新奖励' : '新打卡项') : draft.name;
+  const base = settingsView === 'editReward'
+    ? { id: draft.id, name: draft.name.trim(), icon: draft.icon, cost: clampCost(draft.cost || 10) }
+    : { id: draft.id, name: draft.name.trim(), icon: draft.icon };
+  if (draft.isNew) {
+    if (settingsView === 'editReward') rewards.push(base); else items.push(base);
+  } else {
+    const list = settingsView === 'editReward' ? rewards : items;
+    const it = list.find(x => x.id === draft.id);
+    if (it) { it.name = base.name; it.icon = base.icon; if (settingsView === 'editReward') it.cost = base.cost; }
+  }
+  settingsView = 'list';
+  fxCtx = 'config';
+  persist();
+  renderAll();
+}
+function deleteDraft() {
+  if (!confirm('删除「' + draft.name + '」？历史打卡会保留但不再显示。')) return;
+  if (settingsView === 'editReward') rewards = rewards.filter(x => x.id !== draft.id);
+  else items = items.filter(x => x.id !== draft.id);
+  settingsView = 'list';
+  fxCtx = 'config';
+  persist();
+  renderAll();
+}
+function changeCost(delta) { draft.cost = clampCost((draft.cost || 10) + delta); renderSettingsBody(); }
+
+/* ---------- 事件绑定 ---------- */
+$('#itemGrid').addEventListener('click', function (ev) {
+  const btn = ev.target.closest('.ckbtn');
+  if (btn) toggleItem(btn.dataset.id);
+});
+$('#rewardGrid').addEventListener('click', function (ev) {
+  const btn = ev.target.closest('.rwbtn');
+  if (btn) redeem(btn.dataset.id);
+});
+$('#settingsBody').addEventListener('click', function (ev) {
+  const btn = ev.target.closest('[data-act]');
+  if (!btn) return;
+  const act = btn.dataset.act;
+  if (act === 'editItem') openEditor('editItem', btn.dataset.id);
+  else if (act === 'editReward') openEditor('editReward', btn.dataset.id);
+  else if (act === 'add') openEditor('editItem', null);
+  else if (act === 'addReward') openEditor('editReward', null);
+  else if (act === 'export') exportData();
+  else if (act === 'import') { const f = $('#importFile'); if (f) f.click(); }
+  else if (act === 'back') { settingsView = 'list'; renderSettingsBody(); }
+  else if (act === 'icon') { draft.icon = btn.dataset.icon; renderSettingsBody(); }
+  else if (act === 'cost-dec') changeCost(-1);
+  else if (act === 'cost-inc') changeCost(1);
+  else if (act === 'save') saveDraft();
+  else if (act === 'del') deleteDraft();
+});
+$('#settingsBtn').addEventListener('click', function () {
+  sheetOpen = true;
+  $('#backdrop').hidden = false;
+  requestAnimationFrame(function () { $('#backdrop').classList.add('open'); });
+  $('#settingsSheet').hidden = false;
+  requestAnimationFrame(function () { $('#settingsSheet').classList.add('open'); });
+  renderSettingsBody();
+});
+function closeSheets() {
+  $('#settingsSheet').classList.remove('open');
+  $('#backdrop').classList.remove('open');
+  setTimeout(function () {
+    $('#settingsSheet').hidden = true;
+    $('#backdrop').hidden = true;
+    sheetOpen = false;
+    settingsView = 'list';
+  }, 260);
+}
+$('#backdrop').addEventListener('click', closeSheets);
+document.querySelectorAll('.sheet-close').forEach(function (b) { b.addEventListener('click', closeSheets); });
+
+/* ---------- 启动 ---------- */
+(function init() {
+  const s = loadState();
+  items = s.items;
+  rewards = s.rewards;
+  days = s.days;
+  redemptions = s.redemptions;
+  meta = s.meta || {};
+  renderAll();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* 忽略 */ }
+  dailyBackup();
+  setTimeout(backupReminder, 1500);
+})();
