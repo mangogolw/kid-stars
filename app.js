@@ -3,6 +3,10 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   navigator.serviceWorker.register('sw.js')
     .then(function () { console.log('SW OK'); })
     .catch(function () {});
+  var swRefreshed = sessionStorage.getItem('swRefreshed');
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!swRefreshed) { sessionStorage.setItem('swRefreshed', '1'); location.reload(); }
+  });
 }
 
 /* 糖果打卡 — 儿童糖果奖励 */
@@ -393,7 +397,16 @@ function renderSettingsBody() {
     h += '<div class="stepper-row"><span class="sr-label">打卡一次得糖果</span><div class="stepper">' +
       '<button type="button" data-act="star-dec">−</button><input id="starVal" class="step-val" type="number" inputmode="numeric" min="1" max="10" value="' + (d.stars || 1) + '"><button type="button" data-act="star-inc">＋</button></div></div>';
   }
-  h += '<div class="row2"><button type="button" class="done-btn" data-act="save">保存</button>';
+  if (isReward) {
+    h += '<div class="mode-seg">' +
+      '<button type="button" data-act="mode-fixed"' + (d.mode !== 'custom' ? ' class="active"' : '') + '>固定数量</button>' +
+      '<button type="button" data-act="mode-custom"' + (d.mode === 'custom' ? ' class="active"' : '') + '>每次自定义</button></div>';
+    if (d.mode !== 'custom') {
+      h += '<div class="stepper-row"><span class="sr-label">兑换需要糖果</span><div class="stepper">' +
+        '<button type="button" data-act="cost-dec">−</button><input id="costVal" class="step-val" type="number" inputmode="numeric" min="1" max="99" value="' + (d.cost || 10) + '"><button type="button" data-act="cost-inc">＋</button></div></div>';
+    }
+  }
+  h += '<div class="row2 full"><button type="button" class="done-btn" data-act="save">保存</button>';
   if (!d.isNew) h += '<button type="button" class="danger-btn" data-act="del">删除</button>';
   else h += '<span></span>';
   h += '</div>';
@@ -491,6 +504,8 @@ $('#settingsBody').addEventListener('click', function (ev) {
   else if (act === 'import') { const f = $('#importFile'); if (f) f.click(); }
   else if (act === 'back') { settingsView = 'list'; renderSettingsBody(); }
   else if (act === 'icon') { draft.icon = btn.dataset.icon; renderSettingsBody(); }
+  else if (act === 'mode-fixed') { draft.mode = 'fixed'; if (!draft.cost) draft.cost = 10; renderSettingsBody(); }
+  else if (act === 'mode-custom') { draft.mode = 'custom'; renderSettingsBody(); }
   else if (act === 'cost-dec') changeCost(-1);
   else if (act === 'cost-inc') changeCost(1);
   else if (act === 'save') saveDraft();
