@@ -8,7 +8,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 /* 糖果打卡 — 儿童糖果奖励 */
 const LS_KEY = 'kidStars.v1';
 const EMOJI_ITEMS = ['🔤', '✏️', '📖', '📚', '✍️', '🔢', '📐', '💡', '🧩', '🔬', '🌍', '💻', '🏃', '🤸', '🚴', '🏊', '⚽', '🏀', '🏸', '🎽', '🥗', '🍎', '🥦', '🍚', '🥛', '💧', '🦷', '🚿', '🪥', '🛏️', '⏰', '☀️', '🌙', '🌱', '🌸', '🐕', '🐰', '🐱', '🌈', '🧹', '🧺', '🎒', '💰', '🎹', '🎨', '🎵', '🎤', '🎭', '🎲', '🪁', '🎈'];
-const EMOJI_REWARDS = ['🍬', '🎮', '📺', '🍦', '🍭', '🍪', '🎁', '🎠', '🎡', '🧸', '🚗', '⚽', '🎪', '🍿', '🎵', '🏖️', '🌳', '🍕', '🎈', '🎬', '🍰', '🚲', '🎯'];
+const EMOJI_REWARDS = ['🎮', '📺', '🍦', '🍭', '🍪', '🎁', '🎠', '🎡', '🧸', '🚗', '⚽', '🎪', '🍿', '🎵', '🏖️', '🌳', '🍕', '🎈', '🎬', '🍰', '🚲', '🎯'];
 const DEFAULT_ITEMS = [
   { id: 'eng', name: '英语课', icon: '🔤', stars: 1 },
   { id: 'enghw', name: '英语作业', icon: '📚', stars: 1 },
@@ -152,7 +152,7 @@ function renderDaySection() {
     const done = isDone(selDate, it.id);
     return '<button type="button" class="ckbtn' + (done ? ' done' : '') + '" data-id="' + it.id + '">' +
       '<span class="ico">' + it.icon + '</span><span class="nm">' + esc(it.name) + '</span>' +
-      '<span class="st">' + '🍬 +' + (it.stars || 1) + '</span></button>';
+      '<span class="st">' + '🍭 +' + (it.stars || 1) + '</span></button>';
   }).join('') || '<p class="hint">还没有打卡项，去 ⚙️ 里添加吧</p>';
 }
 function renderRewards() {
@@ -161,7 +161,7 @@ function renderRewards() {
     const ok = b >= r.cost;
     return '<button type="button" class="rwbtn' + (ok ? ' ok' : '') + '" data-id="' + r.id + '">' +
       '<span class="ico">' + r.icon + '</span><span class="nm">' + esc(r.name) + '</span>' +
-      '<span class="cost">消耗 ' + r.cost + ' 🍬</span></button>';
+      '<span class="cost">消耗 ' + r.cost + ' 🍭</span></button>';
   }).join('') || '<p class="hint">还没有奖励，去 ⚙️ 里添加吧</p>';
 }
 function renderFoot() {
@@ -181,8 +181,8 @@ function feedback() {
   const ctx = fxCtx;
   fxCtx = null;
   if (ctx && ctx.kind === 'checkin') {
-    starFly('🍬');
-    toast('🍬 +' + ctx.stars + '，太棒啦！');
+    starFly('🍭');
+    toast('🍭 +' + ctx.stars + '，太棒啦！');
   } else if (ctx && ctx.kind === 'cancel') {
     toast('已取消，星星收回啦');
   } else if (ctx === 'redeem') {
@@ -204,7 +204,7 @@ function starFly(emo) {
 }
 function confetti() {
   const box = $('#fx');
-  const emos = ['🎉', '🍬', '🍭', '✨', '🎊'];
+  const emos = ['🎉', '🍭', '🍭', '✨', '🎊'];
   for (let i = 0; i < 14; i++) {
     const b = document.createElement('b');
     b.className = 'confetti';
@@ -239,8 +239,8 @@ function redeem(id) {
   const r = findReward(id);
   if (!r) return;
   const b = balance();
-  if (b < r.cost) { toast('🍬 糖果还不够，先打卡攒一攒呀'); return; }
-  if (!confirm('用 ' + r.cost + ' 🍬 兑换「' + r.name + '」？兑换后星星会扣掉哦')) return;
+  if (b < r.cost) { toast('🍭 糖果还不够，先打卡攒一攒呀'); return; }
+  if (!confirm('用 ' + r.cost + ' 🍭 兑换「' + r.name + '」？兑换后星星会扣掉哦')) return;
   redemptions.push({ d: todayStr(), r: id, name: r.name, cost: r.cost });
   fxCtx = 'redeem';
   persist();
@@ -308,7 +308,7 @@ function backupReminder() {
   try {
     const n = earned();
     const last = meta.lastExport;
-    if (n >= 7 && (!last || dayDiff(last) > 30)) toast('🍬 已经攒 ' + n + ' 颗糖果啦，记得去 ⚙️ 导出备份～');
+    if (n >= 7 && (!last || dayDiff(last) > 30)) toast('🍭 已经攒 ' + n + ' 颗糖果啦，记得去 ⚙️ 导出备份～');
   } catch (e) { /* 忽略 */ }
 }
 function dayDiff(key) {
@@ -327,10 +327,10 @@ function renderSettingsBody() {
   if (doneBtn) doneBtn.style.display = settingsView === 'list' ? '' : 'none';
   if (settingsView === 'list') {
     let h = '<p class="group-cap">打卡项（每项每天得糖果）</p>';
-    h += items.map(it => '<button type="button" class="item-li" data-act="editItem" data-id="' + it.id + '"><span class="il-ico">' + it.icon + '</span><span class="il-name">' + esc(it.name) + '</span><span class="il-sum">🍬 ' + (it.stars || 1) + '</span></button>').join('');
+    h += items.map(it => '<button type="button" class="item-li" data-act="editItem" data-id="' + it.id + '"><span class="il-ico">' + it.icon + '</span><span class="il-name">' + esc(it.name) + '</span><span class="il-sum">🍭 ' + (it.stars || 1) + '</span></button>').join('');
     h += '<button type="button" class="item-li add" data-act="add"><span class="il-ico">＋</span><span class="il-name">添加打卡项</span></button>';
     h += '<p class="group-cap">兑换奖励</p>';
-    h += rewards.map(r => '<button type="button" class="item-li" data-act="editReward" data-id="' + r.id + '"><span class="il-ico">' + r.icon + '</span><span class="il-name">' + esc(r.name) + '</span><span class="il-sum">' + r.cost + ' 🍬</span></button>').join('');
+    h += rewards.map(r => '<button type="button" class="item-li" data-act="editReward" data-id="' + r.id + '"><span class="il-ico">' + r.icon + '</span><span class="il-name">' + esc(r.name) + '</span><span class="il-sum">' + r.cost + ' 🍭</span></button>').join('');
     h += '<button type="button" class="item-li add is-reward" data-act="addReward"><span class="il-ico">＋</span><span class="il-name">添加奖励</span></button>';
     h += '<p class="hint">删除项目后，历史打卡记录会保留但不计入糖果。</p>';
     h += '<div class="row2"><button type="button" class="mini-btn" data-act="export">📤 导出数据</button>' +
@@ -386,7 +386,7 @@ function openEditor(kind, id) {
   } else {
     draft = isReward
       ? { id: 'r' + Date.now().toString(36), name: '', icon: '🎁', cost: 10, isNew: true }
-      : { id: 'i' + Date.now().toString(36), name: '', icon: '🍬', stars: 1, isNew: true };
+      : { id: 'i' + Date.now().toString(36), name: '', icon: '🍭', stars: 1, isNew: true };
   }
   settingsView = isReward ? 'editReward' : 'editItem';
   renderSettingsBody();
