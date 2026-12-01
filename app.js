@@ -19,6 +19,12 @@ const DEFAULT_REWARDS = [
 ];
 
 /* ---------- 状态 ---------- */
+/* ---------- 日期工具（必须先于状态初始化：todayStr 依赖 pad，避免 TDZ） ---------- */
+const pad = n => String(n).padStart(2, '0');
+function todayStr() { const t = new Date(); return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); }
+function currentMonth() { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth() + 1 }; }
+const $ = s => document.querySelector(s);
+
 let items = [];
 let rewards = [];
 let days = {}; /* { 'YYYY-MM-DD': { itemId: 1 } } */
@@ -29,10 +35,8 @@ let settingsView = 'list'; /* list | editItem | editReward */
 let draft = null;
 let fxCtx = null;
 let lastToast = '';
-
-const pad = n => String(n).padStart(2, '0');
-function todayStr() { const t = new Date(); return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); }
-const $ = s => document.querySelector(s);
+let view = currentMonth(); /* 日历当前年月 */
+let selDate = todayStr(); /* 选中的打卡日期 */
 
 /* ---------- 存取 ---------- */
 function loadState() {
@@ -63,49 +67,77 @@ function earned() {
 }
 function spent() { return redemptions.reduce((a, r) => a + (r.cost || 0), 0); }
 function balance() { return earned() - spent(); }
-function isDone(id) { const d = days[todayStr()]; return !!(d && d[id]); }
-function cheapestReward() { return rewards.slice().sort((a, b) => a.cost - b.cost)[0] || null; }
+function isDone(date, id) { const d = days[date]; return !!(d && d[id]); }
 function findItem(id) { return items.find(x => x.id === id); }
 function findReward(id) { return rewards.find(x => x.id === id); }
 
 /* ---------- 渲染 ---------- */
 function renderAll() {
-  renderHero();
-  renderToday();
+  renderBalance();
+  renderCalendar();
+  renderDaySection();
   renderRewards();
   renderFoot();
   if (sheetOpen) renderSettingsBody();
   feedback();
 }
-function renderHero() {
-  const b = balance();
-  $('#starNum').textContent = b;
-  const c = cheapestReward();
-  if (!c) { $('#pfill').style.width = '0%'; $('#phint').textContent = '先在爸妈设置里添加一个奖励吧'; return; }
-  const pct = Math.max(0, Math.min(100, Math.round(b / c.cost * 100)));
-  $('#pfill').style.width = pct + '%';
-  $('#phint').textContent = b >= c.cost
-    ? '🎉 攒够啦！可以兑换「' + c.icon + ' ' + c.name + '」咯'
-    : '再攒 ' + (c.cost - b) + ' 颗就能兑换 ' + c.icon + ' ' + c.name + '～';
+function renderBalance() {
+  $('#starNum').textContent = balance();
 }
-function renderToday() {
-  const t = new Date();
-  $('#todayLabel').textContent = '📅 今天 · ' + (t.getMonth() + 1) + '月' + t.getDate() + '日 ' + '周' + '日一二三四五六'[t.getDay()];
+function shiftMonth(delta) {
+  let y = view.y, m = view.m + delta;
+  if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+  view = { y: y, m: m };
+  renderCalendar();
+}
+function renderCalendar() {
+  $('#monthLabel').textContent = view.y + '年' + view.m + '月';
+  const first = new Date(view.y, view.m - 1, 1);
+  const startPad = (first.getDay() + 6) % 7; /* 周一=0 */
+  const nDays = new Date(view.y, view.m, 0).getDate();
+  const today = todayStr();
+  let h = '';
+  for (let i = 0; i < startPad; i++) h += '<span class="day pad"></span>';
+  for (let d = 1; d <= nDays; d++) {
+    const key = view.y + '-' + pad(view.m) + '-' + pad(d);
+    const marks = days[key] || {};
+    const ids = Object.keys(marks);
+    const cls = ['day'];
+    if (ids.length) cls.push('has-done');
+    if (key === today) cls.push('is-today');
+    if (key === selDate) cls.push('is-sel');
+    if (key > today) cls.push('is-future');
+    const stickers = ids.slice(0, 3).map(id => {
+      const it = findItem(id);
+      return it ? it.icon : '';
+    }).join('');
+    h += '<button type="button" class="' + cls.join(' ') + '" data-date="' + key + '">' +
+      '<span class="d-num">' + d + '</span>' +
+      (stickers ? '<span class="d-stickers">' + stickers + '</span>' : '') +
+      '</button>';
+  }
+  $('#calGrid').innerHTML = h;
+}
+function renderDaySection() {
+  const parts = selDate.split('-');
+  const d = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+  const isToday = selDate === todayStr();
+  $('#dayLabel').textContent = '📅 ' + (+parts[1]) + '月' + (+parts[2]) + '日 周' + '日一二三四五六'[d.getDay()] + (isToday ? ' · 今天' : ' · 补打卡');
   const grid = $('#itemGrid');
   grid.innerHTML = items.map(it => {
-    const done = isDone(it.id);
+    const done = isDone(selDate, it.id);
     return '<button type="button" class="ckbtn' + (done ? ' done' : '') + '" data-id="' + it.id + '">' +
       '<span class="ico">' + it.icon + '</span><span class="nm">' + esc(it.name) + '</span>' +
-      '<span class="st">' + (done ? '⭐ +1 今天完成' : '点我打卡') + '</span></button>';
+      '<span class="st">' + (done ? '⭐ +1 已完成' : '点我打卡') + '</span></button>';
   }).join('') || '<p class="hint">还没有打卡项，去 ⚙️ 里添加吧</p>';
 }
 function renderRewards() {
   const b = balance();
   $('#rewardGrid').innerHTML = rewards.map(r => {
     const ok = b >= r.cost;
-    return '<button type="button" class="rwbtn' + (ok ? ' ok' : ' locked') + '" data-id="' + r.id + '">' +
+    return '<button type="button" class="rwbtn' + (ok ? ' ok' : '') + '" data-id="' + r.id + '">' +
       '<span class="ico">' + r.icon + '</span><span class="nm">' + esc(r.name) + '</span>' +
-      '<span class="cost">' + r.cost + ' ⭐' + (ok ? ' 可兑换！' : ' 还差 ' + (r.cost - b)) + '</span></button>';
+      '<span class="cost">消耗 ' + r.cost + ' ⭐</span></button>';
   }).join('') || '<p class="hint">还没有奖励，去 ⚙️ 里添加吧</p>';
 }
 function renderFoot() {
@@ -167,7 +199,7 @@ function confetti() {
 function toggleItem(id) {
   const it = findItem(id);
   if (!it) return;
-  const t = todayStr();
+  const t = selDate;
   if (!days[t]) days[t] = {};
   if (days[t][id]) {
     delete days[t][id];
@@ -183,7 +215,7 @@ function redeem(id) {
   const r = findReward(id);
   if (!r) return;
   const b = balance();
-  if (b < r.cost) { toast('还差 ' + (r.cost - b) + ' ⭐，继续加油！'); return; }
+  if (b < r.cost) { toast('⭐ 星星还不够，先打卡攒一攒呀'); return; }
   if (!confirm('用 ' + r.cost + ' ⭐ 兑换「' + r.name + '」？兑换后星星会扣掉哦')) return;
   redemptions.push({ d: todayStr(), r: id, name: r.name, cost: r.cost });
   fxCtx = 'redeem';
@@ -358,6 +390,19 @@ $('#itemGrid').addEventListener('click', function (ev) {
   const btn = ev.target.closest('.ckbtn');
   if (btn) toggleItem(btn.dataset.id);
 });
+$('#calGrid').addEventListener('click', function (ev) {
+  const btn = ev.target.closest('.day');
+  if (!btn || btn.classList.contains('pad') || btn.classList.contains('is-future')) return;
+  selDate = btn.dataset.date;
+  renderCalendar();
+  renderDaySection();
+});
+$('#prevM').addEventListener('click', function () { shiftMonth(-1); });
+$('#nextM').addEventListener('click', function () { shiftMonth(1); });
+$('#todayBtn').addEventListener('click', function () {
+  view = currentMonth(); selDate = todayStr();
+  renderCalendar(); renderDaySection();
+});
 $('#rewardGrid').addEventListener('click', function (ev) {
   const btn = ev.target.closest('.rwbtn');
   if (btn) redeem(btn.dataset.id);
@@ -408,6 +453,8 @@ document.querySelectorAll('.sheet-close').forEach(function (b) { b.addEventListe
   days = s.days;
   redemptions = s.redemptions;
   meta = s.meta || {};
+  view = currentMonth();
+  selDate = todayStr();
   renderAll();
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* 忽略 */ }
   dailyBackup();

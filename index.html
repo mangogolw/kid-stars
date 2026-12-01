@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div class="app">
@@ -20,17 +20,27 @@
       <h1>⭐ 小星星打卡</h1>
       <p>打卡攒星星 · 攒满换奖励</p>
     </div>
-    <button id="settingsBtn" class="gearbtn" type="button" aria-label="爸妈设置">⚙️</button>
+    <div class="topbar-right">
+      <div id="starChip" class="star-chip" role="img" aria-label="当前星星"><b id="starNum">0</b><span>⭐</span></div>
+      <button id="settingsBtn" class="gearbtn" type="button" aria-label="爸妈设置">⚙️</button>
+    </div>
   </header>
 
-  <section class="hero card" aria-label="星星余额">
-    <div class="balance"><b id="starNum">0</b><span class="star">⭐</span></div>
-    <div class="pbar" role="img" aria-label="兑换进度"><div id="pfill" class="pfill" style="width:0%"></div></div>
-    <p id="phint" class="phint">攒星星换奖励～</p>
+  <section class="card calendar-card" aria-label="打卡日历">
+    <div class="cal-head">
+      <button id="prevM" class="navbtn" type="button" aria-label="上个月">‹</button>
+      <h2 id="monthLabel"></h2>
+      <button id="nextM" class="navbtn" type="button" aria-label="下个月">›</button>
+    </div>
+    <div class="cal-week">
+      <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+    </div>
+    <div id="calGrid" class="cal-grid"></div>
+    <button id="todayBtn" class="today-jump" type="button">回到今天</button>
   </section>
 
-  <section class="block" aria-label="今日打卡">
-    <h2 id="todayLabel">今天</h2>
+  <section class="block" aria-label="打卡操作">
+    <h2 id="dayLabel"></h2>
     <div id="itemGrid" class="item-grid"></div>
   </section>
 
@@ -53,6 +63,6 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="fx" class="fx" aria-hidden="true"></div>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
