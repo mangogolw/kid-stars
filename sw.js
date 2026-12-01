@@ -1,6 +1,6 @@
 // 小星星打卡 PWA 离线缓存。仅在 localhost / https 下注册生效；
 // 页面数据本身存 localStorage，与 SW 无关。
-const CACHE = 'kid-v26';
+const CACHE = 'kid-v27';
 const ASSETS = [
   './',
   './index.html',
