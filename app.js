@@ -243,6 +243,16 @@ let redeemTarget = null;
 function redeem(id) {
   const r = findReward(id);
   if (!r) return;
+  if (r.mode !== 'custom') {
+    var cost = r.cost || 10;
+    var b = balance();
+    if (b < cost) { toast('🍭 糖果不够：余额 ' + b + '，需要 ' + cost); return; }
+    redemptions.push({ d: todayStr(), r: r.id, name: r.name, cost: cost });
+    fxCtx = 'redeem';
+    persist();
+    renderAll();
+    return;
+  }
   redeemTarget = r;
   $('#redeemTitle').textContent = '兑换「' + r.icon + ' ' + r.name + '」';
   $('#redeemBal').textContent = balance();
