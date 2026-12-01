@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <div class="app">
@@ -61,8 +61,20 @@
   <button id="settingsDoneBtn" type="button" class="done-btn sheet-close">完成</button>
 </section>
 
+<section id="redeemSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="redeemTitle" hidden>
+  <div class="grip"></div>
+  <h2 id="redeemTitle">兑换奖励</h2>
+  <p class="redeem-bal">当前余额：<b id="redeemBal">0</b> 🍭</p>
+  <div class="field"><label for="redeemAmount">这次用多少糖果</label>
+    <input id="redeemAmount" type="number" inputmode="numeric" min="1" step="1"></div>
+  <div class="row2">
+    <button type="button" class="done-btn" id="redeemGo">确认兑换</button>
+    <button type="button" class="danger-btn sheet-close2">取消</button>
+  </div>
+</section>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="fx" class="fx" aria-hidden="true"></div>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
