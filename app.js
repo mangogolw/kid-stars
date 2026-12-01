@@ -316,7 +316,7 @@ function dailyBackup() {
 }
 function exportData() {
   const data = JSON.stringify(Object.assign({ exportedAt: new Date().toISOString() }, stateSnapshot()));
-  const name = '糖果备份-' + todayStr() + '.json';
+  const name = '小象砺学备份-' + todayStr() + '.json';
   const markDone = function () { meta.lastExport = todayStr(); persist(); toast('📤 已导出，记得存网盘或发给自己'); };
   try {
     const file = new File([data], name, { type: 'application/json' });
