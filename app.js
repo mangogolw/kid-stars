@@ -90,26 +90,42 @@ function shiftMonth(delta) {
   view = { y: y, m: m };
   renderCalendar();
 }
+/* ---------- iOS 日历风格：周列表 + 彩色文字标签 ---------- */
+const CHIP_COLORS = [
+  ['#CFE8FA', '#1B6AA8'], /* 蓝 */
+  ['#FCD5CE', '#B03A2E'], /* 红粉 */
+  ['#EFD3F7', '#7D3C98'], /* 紫 */
+  ['#FFF0A8', '#9A7D0A'], /* 黄 */
+  ['#D4F0DC', '#1E8449'], /* 绿 */
+  ['#FFE0C7', '#B9770E'], /* 橙 */
+  ['#D1F2EB', '#148F77'], /* 青 */
+  ['#FADBD8', '#943126']  /* 玫红 */
+];
+function itemChip(id) {
+  const it = findItem(id);
+  if (!it) return '';
+  const idx = items.findIndex(x => x.id === id);
+  const c = CHIP_COLORS[(idx < 0 ? 0 : idx) % CHIP_COLORS.length];
+  return '<span class="chip" style="background:' + c[0] + ';color:' + c[1] + '">' + esc(it.name) + '</span>';
+}
 function renderCalendar() {
-  $('#monthLabel').textContent = view.y + '年' + view.m + '月';
+  $('#monthLabel').textContent = view.m + '月';
   const first = new Date(view.y, view.m - 1, 1);
   const startPad = (first.getDay() + 6) % 7; /* 周一=0 */
   const nDays = new Date(view.y, view.m, 0).getDate();
   const today = todayStr();
   let h = '';
-  for (let i = 0; i < startPad; i++) h += '<span class="day pad"></span>';
+  for (let i = 0; i < startPad; i++) h += '<span class="acell pad"></span>';
   for (let d = 1; d <= nDays; d++) {
     const key = view.y + '-' + pad(view.m) + '-' + pad(d);
-    const marks = days[key] || {};
-    const n = Object.keys(marks).length;
-    const cls = ['day'];
-    if (n) cls.push('has-done');
+    const ids = Object.keys(days[key] || {});
+    const cls = ['acell'];
     if (key === today) cls.push('is-today');
-    if (key === selDate) cls.push('is-sel');
-    if (key > today) cls.push('is-future');
+    if (key === selDate) cls.push('sel');
+    if (key > today) cls.push('future');
     h += '<button type="button" class="' + cls.join(' ') + '" data-date="' + key + '">' +
-      '<span class="d-num">' + d + '</span>' +
-      (n ? '<span class="d-badge">⭐' + (n > 1 ? ' ' + n : '') + '</span>' : '') +
+      '<span class="anum">' + d + '</span>' +
+      ids.map(itemChip).join('') +
       '</button>';
   }
   $('#calGrid').innerHTML = h;
