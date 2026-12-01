@@ -145,6 +145,8 @@ function renderCalendar() {
       '</button>';
   }
   $('#calGrid').innerHTML = h;
+  var tb = $('#todayBtn');
+  if (tb) { if (selDate === todayStr()) tb.classList.add('active'); else tb.classList.remove('active'); }
 }
 function renderDaySection() {
   const parts = selDate.split('-');
