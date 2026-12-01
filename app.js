@@ -7,12 +7,12 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 
 /* 小星星打卡 — 儿童星星奖励 */
 const LS_KEY = 'kidStars.v1';
-const EMOJI_ITEMS = ['🗣️', '📚', '🧠', '✍️', '📖', '🔢', '🎹', '🎨', '🏃', '🤸', '🏊', '⚽', '🏀', '🥗', '🦷', '🛏️', '🧹', '💧', '🥛', '🌱', '🐕', '💻', '🎵', '🧩', '🖌️', '📏', '🔬', '🌍'];
+const EMOJI_ITEMS = ['🔤', '📚', '💡', '✍️', '📖', '🔢', '🎹', '🎨', '🏃', '🤸', '🏊', '⚽', '🏀', '🥗', '🦷', '🛏️', '🧹', '💧', '🥛', '🌱', '🐕', '💻', '🎵', '🧩', '🖌️', '📏', '🔬', '🌍'];
 const EMOJI_REWARDS = ['🎮', '📺', '🍦', '🍭', '🍪', '🎁', '🎠', '🎡', '🧸', '🚗', '⚽', '🎪', '🍿', '🎵', '🏖️', '🌳', '🍕', '🎈'];
 const DEFAULT_ITEMS = [
-  { id: 'eng', name: '英语课', icon: '🗣️', stars: 1 },
+  { id: 'eng', name: '英语课', icon: '🔤', stars: 1 },
   { id: 'enghw', name: '英语作业', icon: '📚', stars: 1 },
-  { id: 'think', name: '思维课', icon: '🧠', stars: 1 }
+  { id: 'think', name: '思维课', icon: '💡', stars: 1 }
 ];
 const DEFAULT_REWARDS = [
   { id: 'game', name: '打游戏', icon: '🎮', cost: 10 }
@@ -45,7 +45,12 @@ function loadState() {
     if (raw) {
       const s = JSON.parse(raw);
       if (s && s.v === 1 && Array.isArray(s.items) && s.days) {
-        return { items: s.items.map(function (x) { return Object.assign({ stars: 1 }, x); }), rewards: s.rewards || [], days: s.days, redemptions: s.redemptions || [], meta: s.meta || {} };
+        return { items: s.items.map(function (x) {
+          var fixed = Object.assign({ stars: 1 }, x);
+          if (fixed.name === '英语课' && fixed.icon === '🗣️') fixed.icon = '🔤';
+          if (fixed.name === '思维课' && fixed.icon === '🧠') fixed.icon = '💡';
+          return fixed;
+        }), rewards: s.rewards || [], days: s.days, redemptions: s.redemptions || [], meta: s.meta || {} };
       }
     }
   } catch (e) { /* 损坏时静默重置 */ }
@@ -147,7 +152,7 @@ function renderDaySection() {
     const done = isDone(selDate, it.id);
     return '<button type="button" class="ckbtn' + (done ? ' done' : '') + '" data-id="' + it.id + '">' +
       '<span class="ico">' + it.icon + '</span><span class="nm">' + esc(it.name) + '</span>' +
-      '<span class="st">' + (done ? '⭐ +' + (it.stars || 1) + ' 已完成' : '点我打卡 +' + (it.stars || 1)) + '</span></button>';
+      '<span class="st">' + (done ? '⭐ +' + (it.stars || 1) + ' 已完成' : '值 ⭐ +' + (it.stars || 1)) + '</span></button>';
   }).join('') || '<p class="hint">还没有打卡项，去 ⚙️ 里添加吧</p>';
 }
 function renderRewards() {
