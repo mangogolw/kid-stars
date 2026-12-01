@@ -101,19 +101,15 @@ function renderCalendar() {
   for (let d = 1; d <= nDays; d++) {
     const key = view.y + '-' + pad(view.m) + '-' + pad(d);
     const marks = days[key] || {};
-    const ids = Object.keys(marks);
+    const n = Object.keys(marks).length;
     const cls = ['day'];
-    if (ids.length) cls.push('has-done');
+    if (n) cls.push('has-done');
     if (key === today) cls.push('is-today');
     if (key === selDate) cls.push('is-sel');
     if (key > today) cls.push('is-future');
-    const stickers = ids.slice(0, 3).map(id => {
-      const it = findItem(id);
-      return it ? it.icon : '';
-    }).join('');
     h += '<button type="button" class="' + cls.join(' ') + '" data-date="' + key + '">' +
       '<span class="d-num">' + d + '</span>' +
-      (stickers ? '<span class="d-stickers">' + stickers + '</span>' : '') +
+      (n ? '<span class="d-badge">⭐' + (n > 1 ? ' ' + n : '') + '</span>' : '') +
       '</button>';
   }
   $('#calGrid').innerHTML = h;
