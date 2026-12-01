@@ -184,7 +184,7 @@ function feedback() {
     starFly('🍭');
     toast('🍭 +' + ctx.stars + '，太棒啦！');
   } else if (ctx && ctx.kind === 'cancel') {
-    toast('已取消，星星收回啦');
+    toast('已取消，糖果退回啦');
   } else if (ctx === 'redeem') {
     confetti();
     toast('🎉 兑换成功，开心去吧！');
@@ -378,7 +378,7 @@ function renderSettingsBody() {
       '<button type="button" data-act="star-dec">−</button><input id="starVal" class="step-val" type="number" inputmode="numeric" min="1" max="10" value="' + (d.stars || 1) + '"><button type="button" data-act="star-inc">＋</button></div></div>';
   }
   if (isReward) {
-    h += '<div class="stepper-row"><span class="sr-label">兑换需要星星</span><div class="stepper">' +
+    h += '<div class="stepper-row"><span class="sr-label">兑换需要糖果</span><div class="stepper">' +
       '<button type="button" data-act="cost-dec">−</button><input id="costVal" class="step-val" type="number" inputmode="numeric" min="1" max="99" value="' + (d.cost || 10) + '"><button type="button" data-act="cost-inc">＋</button></div></div>';
   }
   h += '<div class="row2"><button type="button" class="done-btn" data-act="save">保存</button>';
