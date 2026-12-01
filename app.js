@@ -476,8 +476,8 @@ $('#itemGrid').addEventListener('click', function (ev) {
   if (btn) toggleItem(btn.dataset.id);
 });
 $('#calGrid').addEventListener('click', function (ev) {
-  const btn = ev.target.closest('.day');
-  if (!btn || btn.classList.contains('pad') || btn.classList.contains('is-future')) return;
+  const btn = ev.target.closest('.acell');
+  if (!btn || btn.classList.contains('pad') || btn.classList.contains('future')) return;
   selDate = btn.dataset.date;
   renderCalendar();
   renderDaySection();
