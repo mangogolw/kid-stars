@@ -15,7 +15,7 @@ const DEFAULT_ITEMS = [
   { id: 'think', name: '思维课', icon: '💡', stars: 1 }
 ];
 const DEFAULT_REWARDS = [
-  { id: 'game', name: '打游戏', icon: '🎮', cost: 10 }
+  { id: 'game', name: '打游戏', icon: '🎮', cost: 10, mode: 'fixed' }
 ];
 
 /* ---------- 状态 ---------- */
@@ -50,7 +50,7 @@ function loadState() {
           if (fixed.name === '英语课' && fixed.icon === '🗣️') fixed.icon = '🔤';
           if (fixed.name === '思维课' && fixed.icon === '🧠') fixed.icon = '💡';
           return fixed;
-        }), rewards: s.rewards || [], days: s.days, redemptions: s.redemptions || [], meta: s.meta || {} };
+        }), rewards: (s.rewards || []).map(function (x) { return Object.assign({ mode: 'fixed' }, x); }), days: s.days, redemptions: s.redemptions || [], meta: s.meta || {} };
       }
     }
   } catch (e) { /* 损坏时静默重置 */ }
@@ -161,7 +161,7 @@ function renderRewards() {
     const ok = b >= r.cost;
     return '<button type="button" class="rwbtn' + (ok ? ' ok' : '') + '" data-id="' + r.id + '">' +
       '<span class="ico">' + r.icon + '</span><span class="nm">' + esc(r.name) + '</span>' +
-      '<span class="cost">消耗 ' + r.cost + ' 🍭</span></button>';
+      '<span class="cost">' + (r.mode === 'custom' ? '自定义用量' : '消耗 ' + r.cost + ' 🍭') + '</span></button>';
   }).join('') || '<p class="hint">还没有奖励，去 ⚙️ 里添加吧</p>';
 }
 function renderFoot() {
@@ -242,7 +242,23 @@ function redeem(id) {
   redeemTarget = r;
   $('#redeemTitle').textContent = '兑换「' + r.icon + ' ' + r.name + '」';
   $('#redeemBal').textContent = balance();
-  $('#redeemAmount').value = r.cost;
+  var last = null;
+  for (var i = redemptions.length - 1; i >= 0; i--) {
+    if (redemptions[i].r === id) { last = redemptions[i].cost; break; }
+  }
+  if (r.mode === 'custom') {
+    var last = null;
+    for (var i = redemptions.length - 1; i >= 0; i--) {
+      if (redemptions[i].r === id) { last = redemptions[i].cost; break; }
+    }
+    $('#redeemAmount').value = last != null ? last : '';
+    $('#redeemAmount').readOnly = false;
+    $('#redeemAmount').placeholder = '输入本次糖果数';
+  } else {
+    $('#redeemAmount').value = r.cost || 10;
+    $('#redeemAmount').readOnly = true;
+    $('#redeemAmount').placeholder = '';
+  }
   $('#backdrop').hidden = false;
   requestAnimationFrame(function () { $('#backdrop').classList.add('open'); });
   $('#redeemSheet').hidden = false;
@@ -352,7 +368,7 @@ function renderSettingsBody() {
     h += items.map(it => '<button type="button" class="item-li" data-act="editItem" data-id="' + it.id + '"><span class="il-ico">' + it.icon + '</span><span class="il-name">' + esc(it.name) + '</span><span class="il-sum">🍭 ' + (it.stars || 1) + '</span></button>').join('');
     h += '<button type="button" class="item-li add" data-act="add"><span class="il-ico">＋</span><span class="il-name">添加打卡项</span></button>';
     h += '<p class="group-cap">兑换奖励</p>';
-    h += rewards.map(r => '<button type="button" class="item-li" data-act="editReward" data-id="' + r.id + '"><span class="il-ico">' + r.icon + '</span><span class="il-name">' + esc(r.name) + '</span><span class="il-sum">' + r.cost + ' 🍭</span></button>').join('');
+    h += rewards.map(r => '<button type="button" class="item-li" data-act="editReward" data-id="' + r.id + '"><span class="il-ico">' + r.icon + '</span><span class="il-name">' + esc(r.name) + '</span><span class="il-sum">' + (r.mode === 'custom' ? '自定义' : r.cost + ' 🍭') + '</span></button>').join('');
     h += '<button type="button" class="item-li add is-reward" data-act="addReward"><span class="il-ico">＋</span><span class="il-name">添加奖励</span></button>';
     h += '<p class="hint">删除项目后，历史打卡记录会保留但不计入糖果。</p>';
     h += '<div class="row2"><button type="button" class="mini-btn" data-act="export">📤 导出数据</button>' +
@@ -377,10 +393,6 @@ function renderSettingsBody() {
     h += '<div class="stepper-row"><span class="sr-label">打卡一次得糖果</span><div class="stepper">' +
       '<button type="button" data-act="star-dec">−</button><input id="starVal" class="step-val" type="number" inputmode="numeric" min="1" max="10" value="' + (d.stars || 1) + '"><button type="button" data-act="star-inc">＋</button></div></div>';
   }
-  if (isReward) {
-    h += '<div class="stepper-row"><span class="sr-label">兑换需要糖果</span><div class="stepper">' +
-      '<button type="button" data-act="cost-dec">−</button><input id="costVal" class="step-val" type="number" inputmode="numeric" min="1" max="99" value="' + (d.cost || 10) + '"><button type="button" data-act="cost-inc">＋</button></div></div>';
-  }
   h += '<div class="row2"><button type="button" class="done-btn" data-act="save">保存</button>';
   if (!d.isNew) h += '<button type="button" class="danger-btn" data-act="del">删除</button>';
   else h += '<span></span>';
@@ -388,15 +400,15 @@ function renderSettingsBody() {
   box.innerHTML = h;
   const nameInput = $('#itemNameInput');
   if (nameInput) nameInput.addEventListener('input', function () { draft.name = this.value; });
-  const cv = $('#costVal');
-  if (cv) cv.addEventListener('change', function () {
-    const n = parseInt(this.value, 10);
-    if (!isNaN(n)) draft.cost = clampCost(n); else renderSettingsBody();
-  });
   const sv = $('#starVal');
   if (sv) sv.addEventListener('change', function () {
     const n = parseInt(this.value, 10);
     if (!isNaN(n)) draft.stars = clampStars(n); else renderSettingsBody();
+  });
+  const cv = $('#costVal');
+  if (cv) cv.addEventListener('change', function () {
+    const n = parseInt(this.value, 10);
+    if (!isNaN(n)) draft.cost = clampCost(n); else renderSettingsBody();
   });
 }
 function openEditor(kind, id) {
@@ -404,7 +416,7 @@ function openEditor(kind, id) {
   if (id) {
     const src = isReward ? findReward(id) : findItem(id);
     if (!src) return;
-    draft = Object.assign({ isNew: false }, src);
+    draft = Object.assign({ isNew: false, mode: 'fixed', cost: 10 }, src);
   } else {
     draft = isReward
       ? { id: 'r' + Date.now().toString(36), name: '', icon: '🎁', cost: 10, isNew: true }
@@ -416,14 +428,18 @@ function openEditor(kind, id) {
 function saveDraft() {
   if (!draft.name.trim()) draft.name = draft.isNew ? (settingsView === 'editReward' ? '新奖励' : '新打卡项') : draft.name;
   const base = settingsView === 'editReward'
-    ? { id: draft.id, name: draft.name.trim(), icon: draft.icon, cost: clampCost(draft.cost || 10) }
+    ? { id: draft.id, name: draft.name.trim(), icon: draft.icon, mode: draft.mode || 'fixed', cost: clampCost(draft.cost || 10) }
     : { id: draft.id, name: draft.name.trim(), icon: draft.icon, stars: clampStars(draft.stars || 1) };
   if (draft.isNew) {
     if (settingsView === 'editReward') rewards.push(base); else items.push(base);
   } else {
     const list = settingsView === 'editReward' ? rewards : items;
     const it = list.find(x => x.id === draft.id);
-    if (it) { it.name = base.name; it.icon = base.icon; if (settingsView === 'editReward') it.cost = base.cost; else it.stars = base.stars; }
+    if (it) {
+      it.name = base.name; it.icon = base.icon;
+      if (settingsView === 'editReward') { it.mode = base.mode; it.cost = base.cost; }
+      else it.stars = base.stars;
+    }
   }
   settingsView = 'list';
   fxCtx = 'config';
