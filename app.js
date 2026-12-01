@@ -109,7 +109,7 @@ function itemChip(id) {
   return '<span class="chip" style="background:' + c[0] + ';color:' + c[1] + '">' + esc(it.name) + '</span>';
 }
 function renderCalendar() {
-  $('#monthLabel').textContent = view.m + '月';
+  $('#monthLabel').textContent = view.y + '年' + view.m + '月';
   const first = new Date(view.y, view.m - 1, 1);
   const startPad = (first.getDay() + 6) % 7; /* 周一=0 */
   const nDays = new Date(view.y, view.m, 0).getDate();
