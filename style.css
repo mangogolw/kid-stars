@@ -162,6 +162,8 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .sheet.open{transform:translate(-50%,0)}
 .grip{width:44px;height:5px;border-radius:3px;background:var(--ink-soft);opacity:.5;margin:2px auto 10px}
 .sheet h2{margin:0 0 12px;font-size:1.15rem;text-align:center}
+.redeem-bal{margin:0 0 12px;font-size:.85rem;color:var(--ink-soft)}
+.redeem-bal b{color:var(--gold-deep);font-size:1.05rem}
 .field{margin-bottom:14px}
 .field label{display:block;font-size:.78rem;color:var(--ink-soft);margin-bottom:6px}
 input[type="number"],input[type="text"]{
