@@ -152,7 +152,7 @@ function renderDaySection() {
     const done = isDone(selDate, it.id);
     return '<button type="button" class="ckbtn' + (done ? ' done' : '') + '" data-id="' + it.id + '">' +
       '<span class="ico">' + it.icon + '</span><span class="nm">' + esc(it.name) + '</span>' +
-      '<span class="st">' + (done ? '🍬 +' + (it.stars || 1) + ' 已完成' : '🍬 +' + (it.stars || 1)) + '</span></button>';
+      '<span class="st">' + '🍬 +' + (it.stars || 1) + '</span></button>';
   }).join('') || '<p class="hint">还没有打卡项，去 ⚙️ 里添加吧</p>';
 }
 function renderRewards() {
