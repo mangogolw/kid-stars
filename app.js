@@ -235,14 +235,36 @@ function toggleItem(id) {
   persist();
   renderAll();
 }
+let redeemTarget = null;
 function redeem(id) {
   const r = findReward(id);
   if (!r) return;
+  redeemTarget = r;
+  $('#redeemTitle').textContent = '兑换「' + r.icon + ' ' + r.name + '」';
+  $('#redeemBal').textContent = balance();
+  $('#redeemAmount').value = r.cost;
+  $('#backdrop').hidden = false;
+  requestAnimationFrame(function () { $('#backdrop').classList.add('open'); });
+  $('#redeemSheet').hidden = false;
+  requestAnimationFrame(function () { $('#redeemSheet').classList.add('open'); });
+  setTimeout(function () { $('#redeemAmount').focus(); }, 300);
+}
+function closeRedeem() {
+  $('#redeemSheet').classList.remove('open');
+  $('#backdrop').classList.remove('open');
+  setTimeout(function () { $('#redeemSheet').hidden = true; $('#backdrop').hidden = true; }, 260);
+}
+function confirmRedeem() {
+  const r = redeemTarget;
+  if (!r) return;
+  const amount = parseInt($('#redeemAmount').value, 10);
+  if (isNaN(amount) || amount < 1) { toast('请输入兑换数量'); return; }
   const b = balance();
-  if (b < r.cost) { toast('🍭 糖果还不够，先打卡攒一攒呀'); return; }
-  if (!confirm('用 ' + r.cost + ' 🍭 兑换「' + r.name + '」？兑换后星星会扣掉哦')) return;
-  redemptions.push({ d: todayStr(), r: id, name: r.name, cost: r.cost });
+  if (amount > b) { toast('🍭 糖果不够：余额 ' + b + '，需要 ' + amount); return; }
+  redemptions.push({ d: todayStr(), r: r.id, name: r.name, cost: amount });
+  redeemTarget = null;
   fxCtx = 'redeem';
+  closeRedeem();
   persist();
   renderAll();
 }
@@ -476,8 +498,11 @@ function closeSheets() {
     settingsView = 'list';
   }, 260);
 }
-$('#backdrop').addEventListener('click', closeSheets);
+$('#backdrop').addEventListener('click', function () { closeSheets(); closeRedeem(); });
 document.querySelectorAll('.sheet-close').forEach(function (b) { b.addEventListener('click', closeSheets); });
+$('#redeemGo').addEventListener('click', confirmRedeem);
+$('#redeemAmount').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') confirmRedeem(); });
+document.querySelectorAll('.sheet-close2').forEach(function (b) { b.addEventListener('click', closeRedeem); });
 
 /* ---------- 启动 ---------- */
 (function init() {
